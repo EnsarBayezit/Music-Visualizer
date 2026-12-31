@@ -1,0 +1,2397 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Music Visualizer — PC & Telefon</title>
+  <meta name="theme-color" content="#0d0d0f" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg: #0d0d0f;
+      --surface: #141418;
+      --panel: #17171c;
+      --card: #1c1c21;
+      --border: #2c2c33;
+      --text: #f2f2f4;
+      --muted: #9a9aa5;
+      --accent: #e4c68e;
+      --accent-2: #c39b5f;
+      --accent-glow: rgba(228, 198, 142, 0.35);
+      --accent-ink: #0d0d0f;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Custom scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.22); }
+
+    /* Range slider */
+    input[type="range"].mv-range {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      background: rgba(255,255,255,0.18);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].mv-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 10px var(--accent-glow);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].mv-range::-webkit-slider-thumb:hover { transform: scale(1.2); }
+    input[type="range"].mv-range::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border: none;
+      border-radius: 50%;
+      background: #fff;
+    }
+
+    /* Lyrics animations */
+    @keyframes kineticPop {
+      0% { opacity: 0; transform: translateY(18px) scale(0.92); filter: blur(6px); }
+      100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+    }
+    .kinetic-enter {
+      animation: kineticPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes calmFade {
+      0% { opacity: 0.25; }
+      100% { opacity: 1; }
+    }
+    .calm-enter {
+      animation: calmFade 0.32s ease forwards;
+    }
+
+    /* Auto-hide controls when mouse is idle in Now Playing */
+    .np-auto-hide {
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #nowPlayingView.np-idle {
+      cursor: none;
+    }
+    #nowPlayingView.np-idle .np-auto-hide {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #nowPlayingView.np-idle .np-hide-top {
+      transform: translateY(-10px);
+    }
+    #nowPlayingView.np-idle .np-hide-bottom {
+      transform: translateY(12px);
+    }
+
+    .lyrics-scroll-container {
+      mask-image: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
+    }
+
+    .lyric-line {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, color 0.3s ease, filter 0.3s ease;
+      cursor: pointer;
+    }
+
+    /* Now playing sheet */
+    #nowPlayingView {
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+    #nowPlayingView.hidden-view {
+      transform: translateY(100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .cover-shadow {
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 50px var(--accent-glow);
+    }
+
+    .pill-btn {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .pill-btn:hover { background: rgba(255,255,255,0.14); }
+    .pill-btn.active {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+
+    .accent-btn {
+      background: var(--accent);
+      color: var(--accent-ink);
+      transition: transform 0.15s ease, opacity 0.2s ease;
+    }
+    .accent-btn:hover { opacity: 0.92; transform: scale(1.03); }
+    .accent-btn:active { transform: scale(0.96); }
+
+    /* Mobile bottom safe area */
+    .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appRoot">
+    <!-- Top Header -->
+    <header class="shrink-0 flex items-center gap-3 px-4 py-3 border-b border-white/5 bg-[#0d0d0f]/95 backdrop-blur-md z-20">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center accent-btn shadow-lg">
+          <i data-lucide="audio-waveform" class="w-5 h-5"></i>
+        </div>
+        <div class="hidden sm:block leading-tight">
+          <div class="font-bold text-sm tracking-tight">Music Visualizer</div>
+          <div class="text-[11px] text-[#9a9aa5]">PC & Telefon</div>
+        </div>
+      </div>
+
+      <!-- Search bar -->
+      <form id="searchForm" class="flex-1 max-w-xl relative">
+        <i data-lucide="search" class="w-4 h-4 text-[#9a9aa5] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="Şarkı veya sanatçı ara..."
+          class="w-full bg-[#1c1c21] border border-[#2c2c33] focus:border-[var(--accent)] rounded-full py-2 pl-10 pr-4 text-sm text-white placeholder-[#777784] outline-none transition"
+        />
+      </form>
+
+      <!-- Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="phoneConnectBtn" class="pill-btn flex items-center gap-1.5" title="Aynı Wi-Fi'daki telefondan QR ile bağlan">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Telefon</span>
+        </button>
+        <button id="demoBtn" class="pill-btn flex items-center gap-1.5" title="Ritim ve söz animasyonunu hemen test et">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Demo</span>
+        </button>
+        <label for="localAudioInput" class="pill-btn flex items-center gap-1.5 cursor-pointer" title="Cihazından müzik dosyası aç">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Dosya Aç</span>
+        </label>
+        <input id="localAudioInput" type="file" accept="audio/*,.lrc" multiple class="hidden" />
+      </div>
+    </header>
+
+    <!-- Main Body -->
+    <div class="flex-1 flex overflow-hidden">
+      <!-- Desktop Left Sidebar (Playlists & Library) -->
+      <aside class="hidden md:flex flex-col w-60 shrink-0 border-r border-white/5 bg-[#111115] p-3 gap-2">
+        <button id="navSearchBtn" class="sidebar-nav w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition hover:bg-white/5">
+          <i data-lucide="compass" class="w-4 h-4 text-[var(--accent)]"></i>
+          <span>Arama Sonuçları</span>
+        </button>
+        <button id="navUploadBtn" class="sidebar-nav w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition hover:bg-white/5">
+          <i data-lucide="folder-music" class="w-4 h-4 text-[var(--accent)]"></i>
+          <span>Cihazdaki Müzikler</span>
+        </button>
+
+        <div class="flex items-center justify-between px-3 pt-4 pb-1">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-[#9a9aa5]">Çalma Listeleri</span>
+          <button id="newPlaylistBtn" class="w-6 h-6 rounded-lg hover:bg-white/10 flex items-center justify-center text-[#9a9aa5] hover:text-white transition" title="Yeni Liste">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div id="desktopPlaylistList" class="flex-1 overflow-y-auto flex flex-col gap-1 pr-1"></div>
+
+        <!-- Theme quick picker -->
+        <div class="pt-3 border-t border-white/5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#9a9aa5] px-2 mb-2">Tema</div>
+          <div id="sidebarThemeDots" class="flex items-center gap-2 px-2 flex-wrap"></div>
+        </div>
+      </aside>
+
+      <!-- Main Content Panel -->
+      <main class="flex-1 overflow-y-auto p-4 md:p-6 pb-28 md:pb-6" id="mainScroll">
+        <!-- Heading Row -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h1 id="viewHeading" class="text-2xl font-bold tracking-tight">Müzik Keşfet</h1>
+            <p id="viewSubheading" class="text-xs text-[#9a9aa5] mt-0.5">Çevrimiçi ara, cihazından MP3 yükle veya Demo ile ritim animasyonunu hemen dene.</p>
+          </div>
+          <div class="flex items-center gap-2" id="viewActions"></div>
+        </div>
+
+        <!-- Mobile Playlists Bar (shown when Library tab active) -->
+        <div id="mobileLibraryPanel" class="hidden md:hidden mb-4">
+          <div class="flex items-center gap-2 overflow-x-auto pb-2" id="mobilePlaylistChips"></div>
+        </div>
+
+        <!-- Upload Dropzone (shown on Local view or when empty) -->
+        <div id="uploadZone" class="hidden mb-5 rounded-2xl border border-dashed border-white/15 bg-[#141418] p-6 text-center transition hover:border-[var(--accent)]">
+          <div class="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center mx-auto mb-3 text-[var(--accent)]">
+            <i data-lucide="music-4" class="w-6 h-6"></i>
+          </div>
+          <h3 class="font-semibold text-base">Cihazından Müzik & Söz (.lrc) Yükle</h3>
+          <p class="text-xs text-[#9a9aa5] mt-1 max-w-md mx-auto">MP3, WAV, M4A veya OGG dosyalarını seçebilir veya buraya sürükleyip bırakabilirsin. İstersen senkronize .lrc söz dosyasını da birlikte ekleyebilirsin.</p>
+          <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
+            <label for="localAudioInput" class="accent-btn px-4 py-2 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
+              <i data-lucide="file-audio" class="w-3.5 h-3.5"></i> Müzik Seç
+            </label>
+            <label for="localLrcInput" class="pill-btn cursor-pointer inline-flex items-center gap-1.5">
+              <i data-lucide="file-text" class="w-3.5 h-3.5"></i> .LRC Söz Yükle
+            </label>
+            <input id="localLrcInput" type="file" accept=".lrc,.txt" class="hidden" />
+          </div>
+        </div>
+
+        <!-- Track List / Status -->
+        <div id="statusBanner" class="hidden mb-4 rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-xs text-[#d6d6de] flex items-center gap-2"></div>
+        <div id="trackList" class="flex flex-col gap-2"></div>
+      </main>
+
+      <!-- Desktop Right Mini Preview Panel -->
+      <aside class="hidden lg:flex flex-col w-72 shrink-0 border-l border-white/5 bg-[#111115] p-4 gap-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-[#9a9aa5]">Şimdi Çalıyor</span>
+          <button id="expandFromSideBtn" class="text-xs text-[var(--accent)] hover:underline flex items-center gap-1">
+            Tam Ekran <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <div id="sideCoverWrap" class="aspect-square w-full rounded-2xl overflow-hidden bg-[#1c1c21] relative cursor-pointer group" title="Tam ekran görselleştiriciyi aç">
+          <img id="sideCoverImg" class="w-full h-full object-cover hidden" alt="Albüm Kapağı" />
+          <div id="sideCoverPlaceholder" class="w-full h-full flex flex-col items-center justify-center text-[#9a9aa5] gap-2 bg-gradient-to-br from-[#1f1f26] to-[#121216]">
+            <i data-lucide="disc-3" class="w-14 h-14 opacity-40"></i>
+            <span class="text-xs opacity-60">Şarkı seçilmedi</span>
+          </div>
+          <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+            <div class="px-3 py-1.5 rounded-full bg-black/70 text-xs font-medium flex items-center gap-1.5">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> Büyüt
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div id="sideTitle" class="font-bold text-base truncate">—</div>
+          <div id="sideArtist" class="text-xs text-[#9a9aa5] truncate mt-0.5">Çalmak için bir şarkı seç</div>
+        </div>
+
+        <!-- Mini live lyric box -->
+        <div class="flex-1 rounded-2xl bg-[#17171c] border border-white/5 p-3.5 flex flex-col justify-center items-center text-center overflow-hidden">
+          <div id="sidePrevLyric" class="text-xs text-[#7d7d88] truncate w-full min-h-[1rem]"></div>
+          <div id="sideCurLyric" class="text-sm font-bold text-[var(--accent)] my-2 leading-snug">Sözler burada görünecek</div>
+          <div id="sideNextLyric" class="text-xs text-[#7d7d88] truncate w-full min-h-[1rem]"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Mini Player Bar -->
+    <div class="shrink-0 bg-[#141418]/95 backdrop-blur-lg border-t border-white/10 px-3 sm:px-5 py-2.5 z-30">
+      <div class="flex items-center gap-3 max-w-full">
+        <!-- Track Info (tap to open full visualizer) -->
+        <button id="openNowPlayingBtn" class="flex items-center gap-3 flex-1 min-w-0 text-left group">
+          <div class="w-11 h-11 rounded-xl overflow-hidden bg-[#222228] shrink-0 relative">
+            <img id="barCoverImg" class="w-full h-full object-cover hidden" alt="" />
+            <div id="barCoverPlaceholder" class="w-full h-full flex items-center justify-center text-[var(--accent)]">
+              <i data-lucide="music" class="w-5 h-5"></i>
+            </div>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div id="barTitle" class="text-sm font-semibold truncate group-hover:text-[var(--accent)] transition">Müzik seçilmedi</div>
+            <div id="barArtist" class="text-xs text-[#9a9aa5] truncate">Tam ekran animasyon için dokun</div>
+          </div>
+        </button>
+
+        <!-- Playback Controls -->
+        <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <button id="barPrevBtn" class="p-2 text-[#d0d0d8] hover:text-white transition" title="Önceki">
+            <i data-lucide="skip-back" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+          </button>
+          <button id="barPlayBtn" class="w-10 h-10 rounded-full accent-btn flex items-center justify-center shadow-md" title="Oynat / Duraklat">
+            <i data-lucide="play" class="w-5 h-5 ml-0.5"></i>
+          </button>
+          <button id="barNextBtn" class="p-2 text-[#d0d0d8] hover:text-white transition" title="Sonraki">
+            <i data-lucide="skip-forward" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+          </button>
+          <button id="barExpandBtn" class="p-2 text-[var(--accent)] hover:bg-white/10 rounded-full transition" title="Tam ekran animasyon">
+            <i data-lucide="maximize-2" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+          </button>
+        </div>
+
+        <!-- Desktop Seek + Volume -->
+        <div class="hidden md:flex items-center gap-3 w-72 shrink-0">
+          <span id="barCurTime" class="text-[11px] text-[#9a9aa5] tabular-nums w-9 text-right">0:00</span>
+          <input id="barSeek" type="range" min="0" max="100" value="0" step="0.1" class="mv-range flex-1" />
+          <span id="barDurTime" class="text-[11px] text-[#9a9aa5] tabular-nums w-9">0:00</span>
+          <button id="barMuteBtn" class="p-1 text-[#9a9aa5] hover:text-white">
+            <i data-lucide="volume-2" class="w-4 h-4"></i>
+          </button>
+          <input id="barVolume" type="range" min="0" max="1" step="0.01" value="0.8" class="mv-range w-16" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="md:hidden shrink-0 flex items-center justify-around bg-[#0d0d0f] border-t border-white/5 pt-1.5 safe-bottom z-30">
+      <button id="mobNavSearch" class="flex flex-col items-center gap-0.5 px-4 py-1 text-[var(--accent)]">
+        <i data-lucide="compass" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium">Keşfet</span>
+      </button>
+      <button id="mobNavLibrary" class="flex flex-col items-center gap-0.5 px-4 py-1 text-[#9a9aa5]">
+        <i data-lucide="library" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium">Kitaplık</span>
+      </button>
+      <button id="mobNavLocal" class="flex flex-col items-center gap-0.5 px-4 py-1 text-[#9a9aa5]">
+        <i data-lucide="upload" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium">Cihaz</span>
+      </button>
+      <button id="mobNavVisual" class="flex flex-col items-center gap-0.5 px-4 py-1 text-[#9a9aa5]">
+        <i data-lucide="sparkles" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium">Animasyon</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- FULL SCREEN NOW PLAYING VISUALIZER -->
+  <section id="nowPlayingView" class="hidden-view fixed inset-0 z-50 bg-[#0d0d0f] flex flex-col overflow-hidden">
+    <!-- Reactive Canvas Background -->
+    <canvas id="bgCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+    <!-- Subtle Dark Overlay for Readability -->
+    <div class="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/60 pointer-events-none"></div>
+
+    <!-- Top Controls Bar -->
+    <header id="npHeader" class="np-auto-hide np-hide-top relative z-10 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-4">
+      <button id="closeNowPlayingBtn" class="pill-btn flex items-center gap-1.5 backdrop-blur-md">
+        <i data-lucide="chevron-down" class="w-4 h-4"></i>
+        <span>Geri</span>
+      </button>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5">
+        <button id="styleToggleBtn" class="pill-btn backdrop-blur-md" title="Söz animasyon stili (L)">Stil: Kinetik</button>
+        <button id="layoutToggleBtn" class="pill-btn backdrop-blur-md" title="Görünüm düzeni">Düzen: Bölünmüş</button>
+        <button id="eqToggleBtn" class="pill-btn active backdrop-blur-md" title="EQ Spektrum (E)">EQ</button>
+        <button id="calmModeBtn" class="pill-btn backdrop-blur-md flex items-center gap-1" title="Sakin Mod: Ritim ve nabız animasyonlarını kapat (C)">
+          <i data-lucide="moon" class="w-3.5 h-3.5"></i>
+          <span>Sakin Mod</span>
+        </button>
+        <button id="themeCycleBtn" class="pill-btn backdrop-blur-md" title="Tema değiştir (T)">Tema</button>
+        <button id="lyricsEditBtn" class="pill-btn backdrop-blur-md flex items-center gap-1" title="Söz ekle / düzenle">
+          <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Söz</span>
+        </button>
+        <button id="npDownloadBtn" class="pill-btn backdrop-blur-md flex items-center gap-1" title="Şarkıyı sözleriyle (.lrc) birlikte indir">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">İndir</span>
+        </button>
+        <button id="fsBtn" class="pill-btn backdrop-blur-md hidden sm:inline-flex items-center" title="Tam Ekran (F / Esc)">
+          <i data-lucide="maximize" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Center Visualizer Stage -->
+    <div id="npStage" class="relative z-10 flex-1 flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-12 px-5 sm:px-10 py-2 overflow-hidden">
+      <!-- Cover & Meta -->
+      <div id="npCoverCol" class="flex flex-col items-center text-center shrink-0 transition-all duration-300">
+        <div id="npCoverFrame" class="w-48 h-48 sm:w-64 sm:h-64 lg:w-80 lg:h-80 rounded-3xl overflow-hidden bg-[#1a1a20] cover-shadow transition-transform duration-100 will-change-transform">
+          <img id="npCoverImg" class="w-full h-full object-cover hidden" alt="Kapak" />
+          <div id="npCoverPlaceholder" class="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#23232c] to-[#111116] text-[var(--accent)]">
+            <i data-lucide="disc-3" class="w-20 h-20 opacity-60"></i>
+          </div>
+        </div>
+        <h2 id="npTitle" class="mt-4 text-xl sm:text-2xl font-extrabold tracking-tight max-w-xs sm:max-w-sm truncate">—</h2>
+        <p id="npArtist" class="text-sm text-white/70 max-w-xs truncate mt-0.5">—</p>
+        <div id="npOffsetBar" class="np-auto-hide mt-2.5 flex items-center gap-2 text-[11px] text-white/60">
+          <button id="offsetMinusBtn" class="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 transition">-0.5s</button>
+          <span id="offsetLabel" class="tabular-nums min-w-[3.8rem]">Senk: 0.0s</span>
+          <button id="offsetPlusBtn" class="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 transition">+0.5s</button>
+        </div>
+      </div>
+
+      <!-- Lyrics Panel -->
+      <div id="npLyricsCol" class="w-full flex-1 max-w-2xl h-full max-h-[55vh] lg:max-h-[68vh] flex items-center justify-center overflow-hidden">
+        <!-- Kinetic Mode -->
+        <div id="kineticView" class="w-full text-center px-2">
+          <div id="kinPrev" class="text-sm sm:text-lg text-white/30 font-medium mb-3 transition-all truncate"></div>
+          <div id="kinActive" class="text-3xl sm:text-5xl lg:text-6xl font-extrabold leading-tight tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)]">
+            Ritim ve sözler hazır
+          </div>
+          <div id="kinNext" class="text-sm sm:text-lg text-white/40 font-medium mt-4 transition-all truncate"></div>
+        </div>
+
+        <!-- Scrolling Mode -->
+        <div id="scrollingView" class="hidden w-full h-full overflow-y-auto lyrics-scroll-container py-28 px-2 text-center lg:text-left">
+          <div id="scrollLines" class="flex flex-col gap-5"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EQ Spectrum Canvas -->
+    <div id="eqWrap" class="relative z-10 w-full h-16 sm:h-20 px-4 sm:px-10 shrink-0 pointer-events-none">
+      <canvas id="eqCanvas" class="w-full h-full"></canvas>
+    </div>
+
+    <!-- Bottom Controls -->
+    <footer id="npFooter" class="np-auto-hide np-hide-bottom relative z-10 px-5 sm:px-10 pb-6 pt-2 safe-bottom max-w-3xl w-full mx-auto">
+      <div class="flex items-center gap-3 mb-3">
+        <span id="npCurTime" class="text-xs text-white/70 tabular-nums w-10 text-right">0:00</span>
+        <input id="npSeek" type="range" min="0" max="100" value="0" step="0.1" class="mv-range flex-1" />
+        <span id="npDurTime" class="text-xs text-white/70 tabular-nums w-10">0:00</span>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <button id="npLikeBtn" class="p-2.5 rounded-full hover:bg-white/10 transition text-white/70" title="Beğen">
+          <i data-lucide="heart" class="w-5 h-5"></i>
+        </button>
+
+        <div class="flex items-center gap-4 sm:gap-6">
+          <button id="npPrevBtn" class="p-2.5 text-white/80 hover:text-white transition" title="Önceki">
+            <i data-lucide="skip-back" class="w-6 h-6"></i>
+          </button>
+          <button id="npPlayBtn" class="w-14 h-14 rounded-full accent-btn flex items-center justify-center shadow-2xl" title="Oynat / Duraklat">
+            <i data-lucide="play" class="w-7 h-7 ml-0.5"></i>
+          </button>
+          <button id="npNextBtn" class="p-2.5 text-white/80 hover:text-white transition" title="Sonraki">
+            <i data-lucide="skip-forward" class="w-6 h-6"></i>
+          </button>
+        </div>
+
+        <button id="npRepeatBtn" class="p-2.5 rounded-full hover:bg-white/10 transition text-white/70" title="Tekrarla">
+          <i data-lucide="repeat" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- Modal: Lyrics Editor / .LRC Loader -->
+  <div id="lyricsModal" class="hidden fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#17171c] border border-white/10 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3 shrink-0">
+        <h3 class="font-bold text-base">Söz Ara veya .LRC Ekle</h3>
+        <button id="closeLyricsModal" class="p-1.5 hover:bg-white/10 rounded-lg text-[#9a9aa5]">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <!-- Manual LRCLIB search -->
+      <form id="manualLyricsForm" class="flex gap-2 mb-3 shrink-0">
+        <input id="manualLyricsQuery" type="text" placeholder="Şarkı adı veya sanatçı yaz..." class="flex-1 bg-[#0f0f13] border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[var(--accent)]" />
+        <button type="submit" class="accent-btn px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0">Ara</button>
+      </form>
+      <div id="manualLyricsResults" class="hidden mb-3 max-h-40 overflow-y-auto flex flex-col gap-1.5 pr-1 shrink-0"></div>
+      <p class="text-[11px] text-[#9a9aa5] mb-2 shrink-0">Veya aşağıya <code>[00:12.50] Satır</code> formatında LRC ya da düz söz yapıştırıp uygula:</p>
+      <textarea id="lrcTextarea" rows="7" placeholder="[00:00.00] Şarkı başlıyor&#10;[00:04.00] Ritmi hisset..." class="w-full flex-1 min-h-[120px] bg-[#0f0f13] border border-white/10 rounded-xl p-3 text-xs font-mono text-white outline-none focus:border-[var(--accent)]"></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-2 mt-4 shrink-0">
+        <label for="modalLrcFile" class="pill-btn cursor-pointer inline-flex items-center gap-1.5">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i> .LRC Dosyası
+        </label>
+        <input id="modalLrcFile" type="file" accept=".lrc,.txt" class="hidden" />
+        <div class="flex items-center gap-2">
+          <a id="openLrclibLink" href="https://lrclib.net/" target="_blank" rel="noopener noreferrer" class="pill-btn inline-flex items-center gap-1" title="lrclib.net sitesini yeni sekmede aç">
+            lrclib.net ↗
+          </a>
+          <button id="refetchLyricsBtn" class="pill-btn">Otomatik Bul</button>
+          <button id="saveLrcBtn" class="accent-btn px-4 py-1.5 rounded-full text-xs font-semibold">Uygula</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Create Playlist -->
+  <div id="playlistModal" class="hidden fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#17171c] border border-white/10 rounded-2xl w-full max-w-sm p-5 shadow-2xl">
+      <h3 class="font-bold text-base mb-3">Yeni Çalma Listesi</h3>
+      <input id="playlistNameInput" type="text" placeholder="Örn: Gece Sürüşü" class="w-full bg-[#0f0f13] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-[var(--accent)]" />
+      <div class="flex justify-end gap-2 mt-4">
+        <button id="cancelPlaylistBtn" class="pill-btn">Vazgeç</button>
+        <button id="confirmPlaylistBtn" class="accent-btn px-4 py-1.5 rounded-full text-xs font-semibold">Oluştur</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Phone Connect (QR) -->
+  <div id="phoneModal" class="hidden fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#17171c] border border-white/10 rounded-2xl w-full max-w-sm p-5 shadow-2xl text-center">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="smartphone" class="w-4 h-4 text-[var(--accent)]"></i>
+          <h3 class="font-bold text-base">Telefondan Bağlan</h3>
+        </div>
+        <button id="closePhoneModal" class="p-1.5 hover:bg-white/10 rounded-lg text-[#9a9aa5]">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-[#9a9aa5] mb-4">Telefonun bilgisayarınla <b>aynı Wi-Fi ağındayken</b> kamerayla QR kodu okut veya adresi tarayıcıda aç:</p>
+      <div id="phoneQrBox" class="mx-auto w-52 h-52 rounded-2xl bg-white p-3 flex items-center justify-center shadow-lg mb-4 overflow-hidden">
+        <span class="text-xs text-[#555]">Yükleniyor...</span>
+      </div>
+      <div class="flex items-center gap-2 bg-[#0f0f13] border border-white/10 rounded-xl px-3 py-2 mb-3">
+        <input id="phoneUrlInput" type="text" readonly value="http://localhost:8000" class="flex-1 bg-transparent text-xs font-mono text-white outline-none text-center" />
+        <button id="copyPhoneUrlBtn" class="accent-btn px-3 py-1 rounded-lg text-[11px] font-semibold shrink-0">Kopyala</button>
+      </div>
+      <div class="flex items-center justify-between text-[11px] text-[#9a9aa5]">
+        <span>Uygulama gibi kur: Ana ekrana ekle</span>
+        <button id="refreshPhoneInfoBtn" class="text-[var(--accent)] hover:underline">Yenile</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[70] pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toastText" class="bg-[#222228]/95 border border-white/15 text-white text-xs font-medium px-4 py-2 rounded-full shadow-xl backdrop-blur-md"></div>
+  </div>
+
+  <audio id="audioEl" crossOrigin="anonymous" preload="metadata"></audio>
+
+  <script>
+    // =========================================================================
+    // 1. Themes (matches visualizer_v5.py THEMES)
+    // =========================================================================
+    const THEMES = [
+      { name: "Kapak Uyumu", dynamic: true, accent: "#e4c68e", accent2: "#c39b5f", bg: "#0d0d0f", p1: [228,198,142], p2: [120,88,160], p3: [35,28,48] },
+      { name: "Krem & Altın", accent: "#e4c68e", accent2: "#c39b5f", bg: "#0d0d0f", p1: [228,198,142], p2: [195,155,95], p3: [242,224,185] },
+      { name: "Zümrüt & Gece", accent: "#6ee1af", accent2: "#2da57d", bg: "#0a1210", p1: [110,225,175], p2: [45,165,125], p3: [175,245,210] },
+      { name: "Ametist & Neon", accent: "#c896fa", accent2: "#915ae1", bg: "#0f0b16", p1: [200,150,250], p2: [145,90,225], p3: [230,195,255] },
+      { name: "Kızıl & Siyah", accent: "#f57373", accent2: "#cd3746", bg: "#100b0c", p1: [245,115,115], p2: [205,55,70], p3: [255,170,165] },
+      { name: "Saf Monokrom", accent: "#eeeef2", accent2: "#aaaab2", bg: "#0a0a0c", p1: [238,238,242], p2: [170,170,178], p3: [255,255,255] },
+    ];
+
+    const LAYOUTS = ["Bölünmüş", "Odak", "Kapak"];
+    const STYLES = ["Kinetik", "Kayan"];
+    const AUDIUS_BASE = "https://api.audius.co/v1";
+    const LRCLIB_BASE = "https://lrclib.net/api";
+    const IS_LOCAL_SERVER = location.protocol === "http:" && /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
+    const LIKED_ID = "liked";
+    const BARS = 48;
+
+    const DEMO_LRC = `[00:00.00] Ritim başlıyor, ışıkları yak
+[00:03.50] Gece yarısı baslar yankılanır
+[00:07.00] Her vuruşta renkler değişiyor
+[00:10.50] PC'de ya da telefonda tek tıkla
+[00:14.00] Sözler ve müzik aynı anda akıyor
+[00:17.50] Kapak uyumu, altın, zümrüt, neon
+[00:21.00] Kendi MP3 dosyanı veya LRC sözünü ekle
+[00:24.50] Kinetik ya da kayan stili dene
+[00:28.00] Müziğin ritmini ekranda hisset`;
+
+    // =========================================================================
+    // 2. Storage & App State
+    // =========================================================================
+    function loadStore() {
+      try {
+        const raw = localStorage.getItem("mv_store_v1");
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        playlists: [{ id: LIKED_ID, name: "Beğenilen Şarkılar", tracks: [] }],
+        themeIdx: 1,
+        animStyle: 0,
+        layoutMode: 0,
+        eqOn: true,
+        calmMode: false,
+        volume: 0.8
+      };
+    }
+    let syncSaveTimer = null;
+    let lastBackendSync = 0;
+
+    function saveStore() {
+      try {
+        localStorage.setItem("mv_store_v1", JSON.stringify(state.store));
+      } catch (e) {}
+      if (IS_LOCAL_SERVER) {
+        clearTimeout(syncSaveTimer);
+        syncSaveTimer = setTimeout(() => {
+          fetch("/api/store", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(state.store)
+          }).catch(() => {});
+        }, 250);
+      }
+    }
+
+    function storeHasUserData(st) {
+      if (!st || !Array.isArray(st.playlists)) return false;
+      return st.playlists.length > 1 || st.playlists.some((p) => (p.tracks || []).length > 0);
+    }
+
+    async function syncStoreFromBackend(isInitial = false) {
+      if (!IS_LOCAL_SERVER) return;
+      const now = Date.now();
+      if (!isInitial && now - lastBackendSync < 5000) return;
+      lastBackendSync = now;
+      try {
+        const res = await fetch("/api/store");
+        if (!res.ok) return;
+        const remote = await res.json();
+        if (isInitial && !storeHasUserData(remote) && storeHasUserData(state.store)) {
+          // İlk geçişte localStorage'daki mevcut listeleri SQLite'a aktar
+          saveStore();
+          return;
+        }
+        if (remote && Array.isArray(remote.playlists)) {
+          state.store = { ...state.store, ...remote };
+          try { localStorage.setItem("mv_store_v1", JSON.stringify(state.store)); } catch (e) {}
+          audioEl.volume = state.store.volume ?? 0.8;
+          if ($("barVolume")) $("barVolume").value = audioEl.volume;
+          applyVisualMode();
+          applyTheme();
+          applyLayoutMode();
+          applyAnimStyle();
+          updateLikeButtons();
+          renderPlaylists();
+          if (state.view !== "search" && state.view !== "local") {
+            renderCurrentView();
+          }
+        }
+      } catch (e) {}
+    }
+
+    const state = {
+      store: loadStore(),
+      view: "search", // "search" | "local" | playlistId
+      searchSource: "auto", // "auto" (YouTube + Audius yedek) | "audius"
+      lastSearchQuery: "",
+      searchResults: [],
+      localTracks: [],
+      queue: [],
+      queueIndex: -1,
+      currentTrack: null,
+      repeat: false,
+      lyrics: [], // [{t, text}]
+      lyricIndex: -1,
+      lyricOffset: 0,
+      dynamicPalette: null,
+      isDemo: false,
+      demoStart: 0,
+      demoPausedAt: 0,
+      demoPlaying: false,
+      demoDuration: 32,
+      demoTimer: null,
+      beatPulse: 0,
+      lastBeatTime: 0,
+      smoothBars: new Float32Array(BARS),
+      lastBass: 0,
+      isFullscreen: false
+    };
+
+    // =========================================================================
+    // 3. DOM Helpers
+    // =========================================================================
+    const $ = (id) => document.getElementById(id);
+    const audioEl = $("audioEl");
+    audioEl.volume = state.store.volume ?? 0.8;
+
+    let toastTimer = null;
+    function showToast(msg) {
+      $("toastText").textContent = msg;
+      const el = $("toast");
+      el.classList.remove("opacity-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("opacity-0"), 2200);
+    }
+
+    function fmtTime(sec) {
+      if (!isFinite(sec) || sec < 0) return "0:00";
+      const s = Math.floor(sec);
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, (m) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    function cleanTitle(str) {
+      return String(str || "")
+        .replace(/\([^)]*(official|lyric|audio|video|hd|4k|feat\.?|ft\.?|remix|slowed|reverb|sped up|prod\.?|extended|radio edit|live|acoustic|visualizer|edit|flip|bootleg|version|original|mix)[^)]*\)/gi, "")
+        .replace(/\[[^\]]*\]/g, "")
+        .replace(/\b(feat\.?|ft\.?|prod\.?)\s+.*$/i, "")
+        .replace(/\s*[-–|]\s*(official|lyric|audio|video|slowed|reverb|sped up|remix|extended|hd|4k).*$/i, "")
+        .replace(/[|•★☆🎵🎶🔥💯]+/g, " ")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+    }
+
+    function refreshIcons() {
+      if (window.lucide && window.lucide.createIcons) {
+        window.lucide.createIcons();
+      }
+    }
+
+    // =========================================================================
+    // 4. Web Audio API (Analyser + Built-in Demo Synth)
+    // =========================================================================
+    let audioCtx = null;
+    let analyser = null;
+    let mediaSource = null;
+    let freqData = null;
+    let demoGain = null;
+
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.78;
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        analyser.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function connectMediaElement() {
+      const ctx = ensureAudioCtx();
+      if (!ctx || mediaSource) return;
+      try {
+        mediaSource = ctx.createMediaElementSource(audioEl);
+        mediaSource.connect(analyser);
+      } catch (e) {}
+    }
+
+    function stopDemoSynth() {
+      state.demoPlaying = false;
+      clearInterval(state.demoTimer);
+      state.demoTimer = null;
+    }
+
+    function playDemoBeat() {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      if (!demoGain) {
+        demoGain = ctx.createGain();
+        demoGain.gain.value = 0.45 * (state.store.volume ?? 0.8);
+        demoGain.connect(analyser);
+      }
+      let step = 0;
+      const notes = [110, 110, 130.81, 146.83, 110, 164.81, 146.83, 130.81];
+      clearInterval(state.demoTimer);
+      state.demoTimer = setInterval(() => {
+        if (!state.demoPlaying || !state.isDemo) return;
+        const now = ctx.currentTime;
+        // Kick on every beat
+        if (step % 2 === 0) {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+          g.gain.setValueAtTime(0.85, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.connect(g);
+          g.connect(demoGain);
+          osc.start(now);
+          osc.stop(now + 0.25);
+          state.beatPulse = Math.max(state.beatPulse, 0.95);
+        }
+        // Soft synth chord pulse
+        const nOsc = ctx.createOscillator();
+        const nGain = ctx.createGain();
+        nOsc.type = "triangle";
+        nOsc.frequency.setValueAtTime(notes[step % notes.length], now);
+        nGain.gain.setValueAtTime(0.18, now);
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        nOsc.connect(nGain);
+        nGain.connect(demoGain);
+        nOsc.start(now);
+        nOsc.stop(now + 0.3);
+
+        // Hi-hat tick
+        if (step % 2 === 1) {
+          const hOsc = ctx.createOscillator();
+          const hGain = ctx.createGain();
+          hOsc.type = "square";
+          hOsc.frequency.setValueAtTime(5200, now);
+          hGain.gain.setValueAtTime(0.04, now);
+          hGain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+          hOsc.connect(hGain);
+          hGain.connect(demoGain);
+          hOsc.start(now);
+          hOsc.stop(now + 0.05);
+        }
+        step++;
+      }, 280);
+    }
+
+    // =========================================================================
+    // 5. Theme & Cover Palette Extraction
+    // =========================================================================
+    function getActiveTheme() {
+      const idx = state.store.themeIdx ?? 1;
+      const base = THEMES[idx] || THEMES[1];
+      if (base.dynamic && state.dynamicPalette) {
+        return { ...base, ...state.dynamicPalette };
+      }
+      return base;
+    }
+
+    function applyTheme() {
+      const t = getActiveTheme();
+      const root = document.documentElement.style;
+      root.setProperty("--accent", t.accent);
+      root.setProperty("--accent-2", t.accent2);
+      root.setProperty("--bg", t.bg);
+      root.setProperty("--accent-glow", `rgba(${t.p1[0]}, ${t.p1[1]}, ${t.p1[2]}, 0.36)`);
+      // Calculate readable text color on accent button
+      const lum = 0.299 * t.p1[0] + 0.587 * t.p1[1] + 0.114 * t.p1[2];
+      root.setProperty("--accent-ink", lum > 155 ? "#0d0d0f" : "#ffffff");
+      $("themeCycleBtn").textContent = t.name;
+      renderThemeDots();
+    }
+
+    function renderThemeDots() {
+      const el = $("sidebarThemeDots");
+      if (!el) return;
+      el.innerHTML = THEMES.map((t, i) => `
+        <button data-theme="${i}" title="${escapeHtml(t.name)}"
+          class="w-6 h-6 rounded-full border-2 transition ${i === state.store.themeIdx ? 'border-white scale-110' : 'border-transparent opacity-70 hover:opacity-100'}"
+          style="background:${t.dynamic ? 'conic-gradient(#e4c68e,#6ee1af,#c896fa,#f57373,#e4c68e)' : t.accent}"></button>
+      `).join("");
+      el.querySelectorAll("button").forEach((b) => {
+        b.addEventListener("click", () => {
+          state.store.themeIdx = Number(b.dataset.theme);
+          saveStore();
+          applyTheme();
+        });
+      });
+    }
+
+    function extractCoverPalette(imgEl) {
+      try {
+        const c = document.createElement("canvas");
+        c.width = 24; c.height = 24;
+        const ctx = c.getContext("2d");
+        ctx.drawImage(imgEl, 0, 0, 24, 24);
+        const data = ctx.getImageData(0, 0, 24, 24).data;
+        let r = 0, g = 0, b = 0, count = 0;
+        let mr = 0, mg = 0, mb = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const lum = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+          if (lum > 35 && lum < 235) {
+            r += data[i]; g += data[i+1]; b += data[i+2]; count++;
+          }
+          if (lum > 80 && data[i] + data[i+1] + data[i+2] > mr + mg + mb) {
+            mr = data[i]; mg = data[i+1]; mb = data[i+2];
+          }
+        }
+        if (count > 0) {
+          const p1 = [Math.min(255, Math.round(r/count * 1.15)), Math.min(255, Math.round(g/count * 1.15)), Math.min(255, Math.round(b/count * 1.15))];
+          const p2 = [Math.max(20, Math.round(p1[0] * 0.6)), Math.max(20, Math.round(p1[1] * 0.6)), Math.max(20, Math.round(p1[2] * 0.6))];
+          const p3 = [Math.min(255, Math.round(mr * 0.9 || 200)), Math.min(255, Math.round(mg * 0.9 || 180)), Math.min(255, Math.round(mb * 0.9 || 220))];
+          state.dynamicPalette = {
+            accent: `rgb(${p1[0]}, ${p1[1]}, ${p1[2]})`,
+            accent2: `rgb(${p2[0]}, ${p2[1]}, ${p2[2]})`,
+            bg: `rgb(${Math.round(p1[0]*0.06)}, ${Math.round(p1[1]*0.06)}, ${Math.round(p1[2]*0.08)})`,
+            p1, p2, p3
+          };
+          applyTheme();
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 6. Lyrics Parser & LRCLIB Fetcher
+    // =========================================================================
+    function parseLrc(text) {
+      if (!text) return [];
+      const re = /\[(\d+):(\d+(?:\.\d+)?)\]/g;
+      const out = [];
+      for (const line of String(text).split(/\r?\n/)) {
+        const stamps = [...line.matchAll(re)];
+        if (!stamps.length) continue;
+        const content = line.replace(re, "").trim();
+        for (const m of stamps) {
+          out.push({ t: Number(m[1]) * 60 + Number(m[2]), text: content });
+        }
+      }
+      out.sort((a, b) => a.t - b.t);
+      return out.filter((x) => x.text.length > 0);
+    }
+
+    function plainToTimedLyrics(plainText, durationSec) {
+      const lines = String(plainText || "")
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0 && !/^\s*\[.*\]\s*$/.test(l));
+      if (!lines.length) return [];
+      const dur = durationSec && durationSec > 20 ? durationSec : Math.max(120, lines.length * 3.8);
+      const startPad = Math.min(4, dur * 0.03);
+      const endPad = Math.min(6, dur * 0.05);
+      const span = Math.max(10, dur - startPad - endPad);
+      return lines.map((text, i) => ({
+        t: startPad + (i / lines.length) * span,
+        text
+      }));
+    }
+
+    function applyLyricsText(text, isPlain = false, sourceLabel = "") {
+      if (!text) return false;
+      const parsed = parseLrc(text);
+      if (parsed.length) {
+        state.lyrics = parsed;
+        if (state.currentTrack) state.currentTrack.lrcText = text;
+        state.lyricIndex = -1;
+        renderScrollLyrics();
+        if (sourceLabel) showToast(`Senkronize söz bulundu (${sourceLabel})`);
+        return true;
+      }
+      if (isPlain) {
+        const timed = plainToTimedLyrics(text, getCurrentDur());
+        if (timed.length) {
+          state.lyrics = timed;
+          if (state.currentTrack) state.currentTrack.lrcText = text;
+          state.lyricIndex = -1;
+          renderScrollLyrics();
+          showToast(`Düz söz yüklendi — tahmini zamanlama (${sourceLabel || "LRCLIB"})`);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    async function lrclibFetch(endpointPath) {
+      if (IS_LOCAL_SERVER) {
+        try {
+          const pr = await fetch(`/api/lrclib${endpointPath}`);
+          if (pr.ok) return pr;
+        } catch (e) {}
+      }
+      return fetch(`${LRCLIB_BASE}${endpointPath}`, {
+        headers: { "Lrclib-Client": "MusicVisualizer/1.0 (PC & Mobile)" }
+      });
+    }
+
+    async function searchLrclibCandidates(queryText) {
+      const r = await lrclibFetch(`/search?q=${encodeURIComponent(queryText)}`);
+      if (!r.ok) return [];
+      const list = await r.json();
+      if (!Array.isArray(list)) return [];
+      return list.filter((x) => x && (x.syncedLyrics || x.plainLyrics));
+    }
+
+    async function fetchLyricsForTrack(track) {
+      if (track.lrcText) {
+        const parsed = parseLrc(track.lrcText);
+        state.lyrics = parsed.length ? parsed : plainToTimedLyrics(track.lrcText, track.duration || getCurrentDur());
+        renderScrollLyrics();
+        return;
+      }
+      state.lyrics = [];
+      state.lyricIndex = -1;
+      renderScrollLyrics();
+      $("kinActive").textContent = "Sözler aranıyor...";
+      $("kinPrev").textContent = "";
+      $("kinNext").textContent = "";
+      $("sideCurLyric").textContent = "Sözler aranıyor...";
+
+      let artist = cleanTitle(track.artist);
+      let title = cleanTitle(track.title);
+      if (artist === "Yerel Dosya" || artist === "Bilinmeyen") artist = "";
+
+      // Başlık içinde "Sanatçı - Şarkı" varsa ayır
+      if (!artist && title.includes(" - ")) {
+        const parts = title.split(" - ");
+        artist = cleanTitle(parts[0]);
+        title = cleanTitle(parts.slice(1).join(" - "));
+      }
+
+      const dur = Math.round(track.duration || getCurrentDur() || 0);
+      const isCurrent = () => state.currentTrack && state.currentTrack.id === track.id;
+
+      try {
+        // 1) Kesin eşleşme (/get) - yalnızca süre biliniyorsa
+        if (artist && title && dur > 10) {
+          const r = await lrclibFetch(`/get?artist_name=${encodeURIComponent(artist)}&track_name=${encodeURIComponent(title)}&duration=${dur}`);
+          if (r.ok && isCurrent()) {
+            const data = await r.json();
+            if (data && data.syncedLyrics && applyLyricsText(data.syncedLyrics, false, "LRCLIB")) return;
+            if (data && data.plainLyrics && applyLyricsText(data.plainLyrics, true, "LRCLIB")) return;
+          }
+        }
+
+        // 2) Kademeli arama: artist+title -> title -> parçalı title
+        const queries = [];
+        if (artist && title) queries.push(`${artist} ${title}`);
+        if (title) queries.push(title);
+        if (title.includes(" - ")) queries.push(title.split(" - ").pop().trim());
+        if (title.includes("|")) queries.push(title.split("|")[0].trim());
+
+        let bestPlain = null;
+        for (const q of [...new Set(queries.filter(Boolean))]) {
+          const items = await searchLrclibCandidates(q);
+          if (!isCurrent()) return;
+          const synced = items.filter((x) => x.syncedLyrics);
+          if (synced.length) {
+            if (dur > 10) {
+              synced.sort((a, b) => Math.abs((a.duration || 0) - dur) - Math.abs((b.duration || 0) - dur));
+            }
+            if (applyLyricsText(synced[0].syncedLyrics, false, "LRCLIB")) return;
+          }
+          if (!bestPlain) {
+            const plains = items.filter((x) => x.plainLyrics);
+            if (plains.length) {
+              if (dur > 10) {
+                plains.sort((a, b) => Math.abs((a.duration || 0) - dur) - Math.abs((b.duration || 0) - dur));
+              }
+              bestPlain = plains[0].plainLyrics;
+            }
+          }
+        }
+
+        if (bestPlain && isCurrent()) {
+          if (applyLyricsText(bestPlain, true, "LRCLIB")) return;
+        }
+
+        // 3) Yedek servis: lyrics.ovh (düz söz)
+        if (artist && title && isCurrent()) {
+          const ovh = await fetch(`https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`);
+          if (ovh.ok && isCurrent()) {
+            const j = await ovh.json();
+            if (j && j.lyrics && applyLyricsText(j.lyrics, true, "lyrics.ovh")) return;
+          }
+        }
+      } catch (e) {}
+
+      if (isCurrent()) {
+        $("kinActive").textContent = "Söz bulunamadı";
+        $("kinNext").textContent = 'Üstteki "Söz" butonundan elle arayabilirsin';
+        $("sideCurLyric").textContent = "Söz bulunamadı — Söz'den ara";
+      }
+    }
+
+    function renderScrollLyrics() {
+      const box = $("scrollLines");
+      if (!state.lyrics.length) {
+        box.innerHTML = `<div class="text-white/50 text-base py-12">Bu şarkı için senkronize söz yok.<br><span class="text-xs opacity-75">Üstteki "Söz" butonundan .lrc ekleyebilirsin.</span></div>`;
+        return;
+      }
+      box.innerHTML = state.lyrics.map((l, i) => `
+        <div class="lyric-line text-xl sm:text-2xl lg:text-3xl font-bold text-white/35 leading-snug" data-lidx="${i}">
+          ${escapeHtml(l.text)}
+        </div>
+      `).join("");
+      box.querySelectorAll("[data-lidx]").forEach((el) => {
+        el.addEventListener("click", () => {
+          const idx = Number(el.dataset.lidx);
+          const target = Math.max(0, state.lyrics[idx].t - state.lyricOffset);
+          seekTo(target);
+        });
+      });
+    }
+
+    function updateLyricsUI(pos) {
+      if (!state.lyrics.length) return;
+      const t = pos + state.lyricOffset;
+      let idx = -1;
+      for (let i = 0; i < state.lyrics.length; i++) {
+        if (state.lyrics[i].t <= t) idx = i;
+        else break;
+      }
+      if (idx === state.lyricIndex) return;
+      state.lyricIndex = idx;
+
+      const prev = idx > 0 ? state.lyrics[idx - 1].text : "";
+      const cur = idx >= 0 ? state.lyrics[idx].text : "♪ ... ♪";
+      const next = idx + 1 < state.lyrics.length ? state.lyrics[idx + 1].text : "";
+
+      // Kinetic view
+      const act = $("kinActive");
+      act.textContent = cur;
+      act.classList.remove("kinetic-enter", "calm-enter");
+      void act.offsetWidth;
+      act.classList.add(state.store.calmMode ? "calm-enter" : "kinetic-enter");
+      $("kinPrev").textContent = prev;
+      $("kinNext").textContent = next;
+
+      // Side panel
+      $("sidePrevLyric").textContent = prev;
+      $("sideCurLyric").textContent = cur;
+      $("sideNextLyric").textContent = next;
+
+      // Scrolling view
+      const lines = $("scrollLines").querySelectorAll(".lyric-line");
+      lines.forEach((el, i) => {
+        if (i === idx) {
+          el.classList.remove("text-white/35", "scale-95");
+          el.classList.add("text-white", "scale-105");
+          el.style.color = getActiveTheme().accent;
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        } else {
+          el.classList.remove("text-white", "scale-105");
+          el.classList.add("text-white/35", "scale-95");
+          el.style.color = "";
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. Online Search (FastAPI YouTube + Audius Fallback)
+    // =========================================================================
+    async function searchOnline(query) {
+      const q = query.trim();
+      if (!q) return;
+      state.view = "search";
+      state.lastSearchQuery = q;
+      updateActiveNav();
+      const sourceLabel = state.searchSource === "audius" ? "Audius" : "YouTube";
+      showStatus(`"${q}" için ${sourceLabel} üzerinde aranıyor...`);
+      $("trackList").innerHTML = "";
+
+      try {
+        if (IS_LOCAL_SERVER) {
+          const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(state.searchSource)}`);
+          const json = await res.json();
+          if (!res.ok) throw new Error(json.error || "API hatası");
+          state.searchResults = Array.isArray(json.tracks) ? json.tracks : [];
+          if (!state.searchResults.length) {
+            showStatus("Sonuç bulunamadı. Farklı bir sanatçı/şarkı deneyebilir veya cihazından MP3 açabilirsin.");
+          } else if (json.fallback) {
+            showStatus("YouTube araması şu an yanıt vermedi, Audius sonuçları gösteriliyor.");
+          } else {
+            hideStatus();
+          }
+        } else {
+          const res = await fetch(`${AUDIUS_BASE}/tracks/search?query=${encodeURIComponent(q)}&app_name=MusicVisualizer`);
+          if (!res.ok) throw new Error("API hatası");
+          const json = await res.json();
+          const items = (json.data || []).filter((it) => it.is_streamable !== false).slice(0, 20);
+          state.searchResults = items.map((it) => {
+            const art = it.artwork || {};
+            return {
+              source: "audius",
+              id: String(it.id),
+              title: it.title || "Bilinmeyen",
+              artist: (it.user && it.user.name) || "Bilinmeyen",
+              duration: Number(it.duration || 0),
+              streamUrl: `${AUDIUS_BASE}/tracks/${it.id}/stream?app_name=MusicVisualizer`,
+              coverUrl: art["480x480"] || art["1000x1000"] || art["150x150"] || null
+            };
+          });
+          if (!state.searchResults.length) {
+            showStatus("Sonuç bulunamadı. Farklı bir sanatçı/şarkı deneyebilir veya cihazından MP3 açabilirsin.");
+          } else {
+            hideStatus();
+          }
+        }
+      } catch (e) {
+        showStatus("Çevrimiçi müzik servisine şu an ulaşılamıyor. Cihazından MP3 yükleyebilir veya Demo modunu deneyebilirsin.");
+      }
+      renderCurrentView();
+    }
+
+    // =========================================================================
+    // 8. Playback Control
+    // =========================================================================
+    function isLiked(track) {
+      const liked = state.store.playlists.find((p) => p.id === LIKED_ID);
+      return liked ? liked.tracks.some((t) => t.id === track.id && t.source === track.source) : false;
+    }
+
+    function toggleLike(track) {
+      if (!track) return;
+      const liked = state.store.playlists.find((p) => p.id === LIKED_ID);
+      if (!liked) return;
+      const i = liked.tracks.findIndex((t) => t.id === track.id && t.source === track.source);
+      if (i >= 0) {
+        liked.tracks.splice(i, 1);
+        showToast("Beğenilerden çıkarıldı");
+      } else {
+        liked.tracks.unshift(track);
+        showToast("Beğenilen Şarkılar'a eklendi");
+      }
+      saveStore();
+      updateLikeButtons();
+      renderPlaylists();
+      if (state.view === LIKED_ID) renderCurrentView();
+    }
+
+    function updateLikeButtons() {
+      const liked = state.currentTrack && isLiked(state.currentTrack);
+      $("npLikeBtn").style.color = liked ? getActiveTheme().accent : "";
+    }
+
+    function isPlaying() {
+      return state.isDemo ? state.demoPlaying : !audioEl.paused;
+    }
+
+    function getCurrentPos() {
+      if (state.isDemo) {
+        if (!state.demoPlaying) return state.demoPausedAt;
+        return Math.min(state.demoDuration, (performance.now() - state.demoStart) / 1000);
+      }
+      return audioEl.currentTime || 0;
+    }
+
+    function getCurrentDur() {
+      if (state.isDemo) return state.demoDuration;
+      return audioEl.duration || (state.currentTrack ? state.currentTrack.duration : 0) || 0;
+    }
+
+    function seekTo(sec) {
+      const dur = getCurrentDur();
+      const target = Math.max(0, Math.min(dur || 9999, sec));
+      if (state.isDemo) {
+        state.demoPausedAt = target;
+        state.demoStart = performance.now() - target * 1000;
+      } else {
+        try { audioEl.currentTime = target; } catch (e) {}
+      }
+      updateLyricsUI(target);
+    }
+
+    function setCoverUI(url) {
+      const pairs = [
+        ["sideCoverImg", "sideCoverPlaceholder"],
+        ["barCoverImg", "barCoverPlaceholder"],
+        ["npCoverImg", "npCoverPlaceholder"]
+      ];
+      pairs.forEach(([imgId, phId]) => {
+        const img = $(imgId);
+        const ph = $(phId);
+        if (url) {
+          img.crossOrigin = "anonymous";
+          img.src = url;
+          img.classList.remove("hidden");
+          ph.classList.add("hidden");
+          if (imgId === "npCoverImg") {
+            img.onload = () => extractCoverPalette(img);
+          }
+        } else {
+          img.removeAttribute("src");
+          img.classList.add("hidden");
+          ph.classList.remove("hidden");
+        }
+      });
+    }
+
+    function updatePlayButtons() {
+      const playing = isPlaying();
+      const iconName = playing ? "pause" : "play";
+      const cls = playing ? "" : " ml-0.5";
+      $("barPlayBtn").innerHTML = `<i data-lucide="${iconName}" class="w-5 h-5${cls}"></i>`;
+      $("npPlayBtn").innerHTML = `<i data-lucide="${iconName}" class="w-7 h-7${cls}"></i>`;
+      refreshIcons();
+    }
+
+    function playTrack(list, index, openFullscreen = false) {
+      stopDemoSynth();
+      state.isDemo = false;
+      state.queue = list;
+      state.queueIndex = index;
+      const track = list[index];
+      if (!track) return;
+      state.currentTrack = track;
+      state.lyricIndex = -1;
+      state.lyricOffset = 0;
+      $("offsetLabel").textContent = "Senk: 0.0s";
+
+      $("barTitle").textContent = track.title;
+      $("barArtist").textContent = track.artist;
+      $("sideTitle").textContent = track.title;
+      $("sideArtist").textContent = track.artist;
+      $("npTitle").textContent = track.title;
+      $("npArtist").textContent = track.artist;
+      setCoverUI(track.coverUrl);
+      updateLikeButtons();
+
+      connectMediaElement();
+      if (track.source === "youtube") {
+        showToast("Şarkı hazırlanıyor...");
+      }
+      audioEl.src = track.streamUrl;
+      audioEl.play().then(() => {
+        updatePlayButtons();
+      }).catch(() => {
+        showToast("Ses başlatılamadı. Tekrar Oynat'a dokun.");
+        updatePlayButtons();
+      });
+
+      fetchLyricsForTrack(track);
+      if (openFullscreen) openNowPlaying();
+    }
+
+    function startDemo() {
+      audioEl.pause();
+      state.isDemo = true;
+      state.currentTrack = {
+        source: "demo",
+        id: "demo-1",
+        title: "Gece Ritmi (Canlı Demo)",
+        artist: "Web Audio Synthesizer",
+        duration: state.demoDuration,
+        lrcText: DEMO_LRC,
+        coverUrl: null
+      };
+      state.lyricIndex = -1;
+      state.lyricOffset = 0;
+      $("offsetLabel").textContent = "Senk: 0.0s";
+      $("barTitle").textContent = state.currentTrack.title;
+      $("barArtist").textContent = state.currentTrack.artist;
+      $("sideTitle").textContent = state.currentTrack.title;
+      $("sideArtist").textContent = state.currentTrack.artist;
+      $("npTitle").textContent = state.currentTrack.title;
+      $("npArtist").textContent = state.currentTrack.artist;
+      setCoverUI(null);
+      state.lyrics = parseLrc(DEMO_LRC);
+      renderScrollLyrics();
+
+      state.demoPausedAt = 0;
+      state.demoStart = performance.now();
+      state.demoPlaying = true;
+      playDemoBeat();
+      updatePlayButtons();
+      updateLikeButtons();
+      openNowPlaying();
+      showToast("Demo ritim & söz animasyonu başladı");
+    }
+
+    function togglePlayPause() {
+      if (!state.currentTrack) {
+        startDemo();
+        return;
+      }
+      if (state.isDemo) {
+        if (state.demoPlaying) {
+          state.demoPausedAt = getCurrentPos();
+          stopDemoSynth();
+        } else {
+          state.demoStart = performance.now() - state.demoPausedAt * 1000;
+          state.demoPlaying = true;
+          playDemoBeat();
+        }
+        updatePlayButtons();
+        return;
+      }
+      connectMediaElement();
+      if (audioEl.paused) {
+        audioEl.play().catch(() => {});
+      } else {
+        audioEl.pause();
+      }
+      updatePlayButtons();
+    }
+
+    function nextTrack() {
+      if (state.isDemo) {
+        startDemo();
+        return;
+      }
+      if (!state.queue.length) return;
+      const next = (state.queueIndex + 1) % state.queue.length;
+      playTrack(state.queue, next);
+    }
+
+    function prevTrack() {
+      if (getCurrentPos() > 3) {
+        seekTo(0);
+        return;
+      }
+      if (!state.queue.length) return;
+      const prev = (state.queueIndex - 1 + state.queue.length) % state.queue.length;
+      playTrack(state.queue, prev);
+    }
+
+    audioEl.addEventListener("ended", () => {
+      if (state.repeat) {
+        seekTo(0);
+        audioEl.play().catch(() => {});
+      } else {
+        nextTrack();
+      }
+    });
+    audioEl.addEventListener("play", updatePlayButtons);
+    audioEl.addEventListener("pause", updatePlayButtons);
+
+    // =========================================================================
+    // 9. UI Rendering (Tracks, Playlists, Navigation)
+    // =========================================================================
+    function showStatus(msg) {
+      $("statusBanner").textContent = msg;
+      $("statusBanner").classList.remove("hidden");
+    }
+    function hideStatus() {
+      $("statusBanner").classList.add("hidden");
+    }
+
+    function renderPlaylists() {
+      const desk = $("desktopPlaylistList");
+      const mob = $("mobilePlaylistChips");
+      desk.innerHTML = state.store.playlists.map((p) => `
+        <div class="group flex items-center justify-between px-3 py-2 rounded-xl text-sm cursor-pointer transition ${state.view === p.id ? 'bg-white/10 text-[var(--accent)] font-semibold' : 'text-[#d0d0d8] hover:bg-white/5'}" data-pl="${escapeHtml(p.id)}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <i data-lucide="${p.id === LIKED_ID ? 'heart' : 'list-music'}" class="w-4 h-4 shrink-0"></i>
+            <span class="truncate">${escapeHtml(p.name)}</span>
+          </div>
+          <span class="text-[11px] text-[#888896]">${p.tracks.length}</span>
+        </div>
+      `).join("");
+
+      mob.innerHTML = state.store.playlists.map((p) => `
+        <button data-pl="${escapeHtml(p.id)}" class="pill-btn ${state.view === p.id ? 'active' : ''}">
+          ${escapeHtml(p.name)} (${p.tracks.length})
+        </button>
+      `).join("");
+
+      document.querySelectorAll("[data-pl]").forEach((el) => {
+        el.addEventListener("click", () => {
+          state.view = el.dataset.pl;
+          updateActiveNav();
+          renderCurrentView();
+        });
+      });
+      refreshIcons();
+    }
+
+    function updateActiveNav() {
+      const isSearch = state.view === "search";
+      const isLocal = state.view === "local";
+      const isPl = !isSearch && !isLocal;
+      $("navSearchBtn").classList.toggle("bg-white/10", isSearch);
+      $("navUploadBtn").classList.toggle("bg-white/10", isLocal);
+      $("mobNavSearch").style.color = isSearch ? "var(--accent)" : "#9a9aa5";
+      $("mobNavLocal").style.color = isLocal ? "var(--accent)" : "#9a9aa5";
+      $("mobNavLibrary").style.color = isPl ? "var(--accent)" : "#9a9aa5";
+      $("mobileLibraryPanel").classList.toggle("hidden", !isPl);
+      $("uploadZone").classList.toggle("hidden", !isLocal);
+      renderPlaylists();
+    }
+
+    function renderCurrentView() {
+      let list = [];
+      let title = "Müzik Keşfet";
+      let sub = "Çevrimiçi ara, cihazından MP3 yükle veya Demo ile ritim animasyonunu hemen dene.";
+      $("viewActions").innerHTML = "";
+
+      if (state.view === "search") {
+        list = state.searchResults;
+        if (IS_LOCAL_SERVER) {
+          $("viewActions").innerHTML = `
+            <div class="inline-flex items-center gap-1 bg-[#141418] border border-white/10 rounded-full p-1">
+              <button id="srcYtBtn" class="px-3 py-1 rounded-full text-xs font-medium transition ${state.searchSource !== 'audius' ? 'accent-btn' : 'text-[#9a9aa5] hover:text-white'}">YouTube</button>
+              <button id="srcAudiusBtn" class="px-3 py-1 rounded-full text-xs font-medium transition ${state.searchSource === 'audius' ? 'accent-btn' : 'text-[#9a9aa5] hover:text-white'}">Audius</button>
+            </div>
+          `;
+          $("srcYtBtn").addEventListener("click", () => {
+            if (state.searchSource === "auto") return;
+            state.searchSource = "auto";
+            if (state.lastSearchQuery) searchOnline(state.lastSearchQuery);
+            else renderCurrentView();
+          });
+          $("srcAudiusBtn").addEventListener("click", () => {
+            if (state.searchSource === "audius") return;
+            state.searchSource = "audius";
+            if (state.lastSearchQuery) searchOnline(state.lastSearchQuery);
+            else renderCurrentView();
+          });
+        }
+        if (!list.length) {
+          $("trackList").innerHTML = `
+            <div class="rounded-2xl bg-[#141418] border border-white/5 p-8 text-center">
+              <div class="w-14 h-14 rounded-2xl bg-white/5 flex items-center justify-center mx-auto mb-3 text-[var(--accent)]">
+                <i data-lucide="audio-waveform" class="w-7 h-7"></i>
+              </div>
+              <h3 class="font-bold text-lg">Hoş Geldin!</h3>
+              <p class="text-sm text-[#9a9aa5] mt-1.5 max-w-md mx-auto">Yukarıdan çevrimiçi şarkı arayabilir, telefonundan/bilgisayarından müzik dosyası açabilir veya <b>Demo</b> ile senkronize söz animasyonunu hemen test edebilirsin.</p>
+              <div class="flex flex-wrap justify-center gap-2.5 mt-5">
+                <button id="emptyDemoBtn" class="accent-btn px-5 py-2.5 rounded-full text-sm font-semibold inline-flex items-center gap-2">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i> Demo Animasyonu Başlat
+                </button>
+                <label for="localAudioInput" class="pill-btn px-5 py-2.5 text-sm cursor-pointer inline-flex items-center gap-2">
+                  <i data-lucide="upload" class="w-4 h-4"></i> Cihazdan MP3 Aç
+                </label>
+              </div>
+            </div>
+          `;
+          const edb = $("emptyDemoBtn");
+          if (edb) edb.addEventListener("click", startDemo);
+          $("viewHeading").textContent = title;
+          $("viewSubheading").textContent = sub;
+          refreshIcons();
+          return;
+        }
+      } else if (state.view === "local") {
+        list = state.localTracks;
+        title = "Cihazdaki Müzikler";
+        sub = "Seçtiğin dosyalar cihazından çıkmaz, doğrudan tarayıcıda analiz edilip oynatılır.";
+      } else {
+        const pl = state.store.playlists.find((p) => p.id === state.view);
+        if (pl) {
+          list = pl.tracks;
+          title = pl.name;
+          sub = `${list.length} şarkı`;
+          if (pl.id !== LIKED_ID) {
+            $("viewActions").innerHTML = `<button id="delPlBtn" class="pill-btn text-red-400 border-red-400/30 hover:bg-red-400/10">Listeyi Sil</button>`;
+            $("delPlBtn").addEventListener("click", () => {
+              state.store.playlists = state.store.playlists.filter((x) => x.id !== pl.id);
+              saveStore();
+              state.view = LIKED_ID;
+              updateActiveNav();
+              renderCurrentView();
+            });
+          }
+        }
+      }
+
+      $("viewHeading").textContent = title;
+      $("viewSubheading").textContent = sub;
+
+      if (!list.length) {
+        $("trackList").innerHTML = `<div class="rounded-2xl bg-[#141418] border border-white/5 p-6 text-center text-sm text-[#9a9aa5]">Bu listede henüz şarkı yok.</div>`;
+        return;
+      }
+
+      $("trackList").innerHTML = list.map((t, i) => `
+        <div class="group flex items-center gap-3 p-2.5 sm:p-3 rounded-2xl bg-[#141418] hover:bg-[#1e1e26] border border-white/5 transition cursor-pointer" data-idx="${i}">
+          <div class="w-12 h-12 rounded-xl overflow-hidden bg-[#22222a] shrink-0 flex items-center justify-center relative">
+            ${t.coverUrl ? `<img src="${escapeHtml(t.coverUrl)}" class="w-full h-full object-cover" loading="lazy" />` : `<i data-lucide="music-2" class="w-5 h-5 text-[var(--accent)]"></i>`}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold text-sm truncate group-hover:text-[var(--accent)] transition">${escapeHtml(t.title)}</div>
+            <div class="text-xs text-[#9a9aa5] truncate mt-0.5">${escapeHtml(t.artist)} ${t.duration ? '• ' + fmtTime(t.duration) : ''}</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            ${(IS_LOCAL_SERVER && t.source !== 'local' && t.source !== 'demo') ? `
+              <button data-download="${i}" class="p-2 rounded-full hover:bg-white/10 transition text-[#888896] hover:text-[var(--accent)]" title="Şarkıyı sözleriyle (.lrc) indir">
+                <i data-lucide="download" class="w-4 h-4"></i>
+              </button>
+            ` : ''}
+            <button data-like="${i}" class="p-2 rounded-full hover:bg-white/10 transition ${isLiked(t) ? 'text-[var(--accent)]' : 'text-[#888896]'}" title="Beğen">
+              <i data-lucide="heart" class="w-4 h-4"></i>
+            </button>
+            <button data-play="${i}" class="p-2 rounded-full bg-white/5 group-hover:bg-[var(--accent)] group-hover:text-[var(--accent-ink)] transition" title="Çal">
+              <i data-lucide="play" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `).join("");
+
+      $("trackList").querySelectorAll("[data-idx]").forEach((row) => {
+        row.addEventListener("click", (e) => {
+          if (e.target.closest("[data-download]")) {
+            e.stopPropagation();
+            const idx = Number(e.target.closest("[data-download]").dataset.download);
+            downloadTrackWithLyrics(list[idx]);
+            return;
+          }
+          if (e.target.closest("[data-like]")) {
+            e.stopPropagation();
+            const idx = Number(e.target.closest("[data-like]").dataset.like);
+            toggleLike(list[idx]);
+            renderCurrentView();
+            return;
+          }
+          const idx = Number(row.dataset.idx);
+          playTrack(list, idx, false);
+        });
+      });
+      refreshIcons();
+    }
+
+    // =========================================================================
+    // 10. Local Audio & LRC Import + Download (Audio + LRC)
+    // =========================================================================
+    function formatLyricsAsLrc(lyricsArr) {
+      if (!Array.isArray(lyricsArr) || !lyricsArr.length) return "";
+      return lyricsArr.map((l) => {
+        const total = Math.max(0, Number(l.t) || 0);
+        const mm = String(Math.floor(total / 60)).padStart(2, "0");
+        const ss = (total % 60).toFixed(2).padStart(5, "0");
+        return `[${mm}:${ss}] ${l.text}`;
+      }).join("\n");
+    }
+
+    let downloadBusy = false;
+    async function downloadTrackWithLyrics(track) {
+      if (!track || track.source === "local" || track.source === "demo") {
+        showToast("Sadece çevrimiçi şarkılar indirilebilir");
+        return;
+      }
+      if (!IS_LOCAL_SERVER) {
+        showToast("İndirme için FastAPI yerel sunucusu gerekli");
+        return;
+      }
+      if (downloadBusy) {
+        showToast("Zaten bir indirme devam ediyor...");
+        return;
+      }
+      downloadBusy = true;
+      showToast("Şarkı ve sözler (.lrc) indiriliyor...");
+
+      let lrcText = track.lrcText || "";
+      if (!lrcText && state.currentTrack && state.currentTrack.id === track.id && state.currentTrack.source === track.source && state.lyrics.length) {
+        lrcText = formatLyricsAsLrc(state.lyrics);
+      }
+
+      const payload = {
+        source: track.source,
+        id: track.id,
+        title: track.title,
+        artist: track.artist,
+        duration: track.duration || 0,
+        lrcText
+      };
+
+      const isDesktopApp = Boolean(window.pywebview && window.pywebview.api);
+      try {
+        if (isDesktopApp) {
+          const resp = await fetch("/api/download/save-local", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.detail || "İndirme başarısız");
+          const msg = data.has_lyrics
+            ? `Kaydedildi (Müzik + .lrc): ${data.audio_file}`
+            : `Kaydedildi (Söz bulunamadı): ${data.audio_file}`;
+          showToast(msg);
+          if (data.saved_dir && typeof window.pywebview.api.open_folder === "function") {
+            window.pywebview.api.open_folder(data.saved_dir);
+          }
+        } else {
+          const resp = await fetch("/api/download/bundle", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            throw new Error(err.detail || "İndirme başarısız");
+          }
+          const hasLyrics = resp.headers.get("X-Has-Lyrics") === "1";
+          const blob = await resp.blob();
+          const url = URL.createObjectURL(blob);
+          const safeBase = `${track.artist || ""} - ${track.title || "sarki"}`.replace(/[<>:"/\\|?*]+/g, " ").trim();
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `${safeBase || "sarki"}.zip`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          showToast(hasLyrics ? "İndirildi (ZIP içinde Müzik + .lrc)" : "İndirildi (ZIP içinde Müzik)");
+        }
+      } catch (err) {
+        showToast(`İndirme hatası: ${err.message || "Bilinmeyen hata"}`);
+      } finally {
+        downloadBusy = false;
+      }
+    }
+
+    async function handleLocalFiles(files) {
+      if (!files || !files.length) return;
+      const list = Array.from(files);
+      const lrcMap = new Map();
+      for (const file of list) {
+        if (/\.lrc$/i.test(file.name)) {
+          try {
+            const base = file.name.replace(/\.[^.]+$/, "").toLowerCase().trim();
+            lrcMap.set(base, await file.text());
+          } catch (e) {}
+        }
+      }
+
+      let added = 0;
+      let matchedLrc = 0;
+      for (const file of list) {
+        if (!file.type.startsWith("audio/") && !/\.(mp3|wav|m4a|ogg|flac|aac)$/i.test(file.name)) continue;
+        const url = URL.createObjectURL(file);
+        const cleanName = file.name.replace(/\.[^.]+$/, "");
+        const pairedLrc = lrcMap.get(cleanName.toLowerCase().trim()) || "";
+        if (pairedLrc) matchedLrc++;
+        const parts = cleanName.split(" - ");
+        const artist = parts.length >= 2 ? parts[0].trim() : "Yerel Dosya";
+        const title = parts.length >= 2 ? parts.slice(1).join(" - ").trim() : cleanName;
+        state.localTracks.unshift({
+          source: "local",
+          id: "loc-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+          title,
+          artist,
+          duration: 0,
+          streamUrl: url,
+          coverUrl: null,
+          lrcText: pairedLrc || undefined
+        });
+        added++;
+      }
+      if (added > 0) {
+        state.view = "local";
+        updateActiveNav();
+        renderCurrentView();
+        showToast(matchedLrc ? `${added} müzik ve ${matchedLrc} .lrc söz eşleştirildi` : `${added} müzik eklendi`);
+        playTrack(state.localTracks, 0, true);
+      } else if (lrcMap.size > 0) {
+        const firstLrc = lrcMap.values().next().value;
+        if (firstLrc) applyLyricsText(firstLrc, false, "Yerel .lrc");
+      }
+    }
+
+    function handleLrcFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result || "");
+        state.lyrics = parseLrc(text);
+        if (state.currentTrack) state.currentTrack.lrcText = text;
+        state.lyricIndex = -1;
+        renderScrollLyrics();
+        showToast(`${state.lyrics.length} satır senkronize söz yüklendi`);
+      };
+      reader.readAsText(file, "utf-8");
+    }
+
+    // =========================================================================
+    // 11. Now Playing Visualizer Controls, Idle Auto-Hide & Canvas Loop
+    // =========================================================================
+    let npIdleTimer = null;
+    let npSeeking = false;
+    const NP_IDLE_MS = 3200;
+
+    function isAnyModalOpen() {
+      return !($("lyricsModal").classList.contains("hidden")
+        && $("phoneModal").classList.contains("hidden")
+        && $("playlistModal").classList.contains("hidden"));
+    }
+
+    function clearNpIdleTimer() {
+      clearTimeout(npIdleTimer);
+      npIdleTimer = null;
+      $("nowPlayingView").classList.remove("np-idle");
+    }
+
+    function resetNpIdleTimer() {
+      const np = $("nowPlayingView");
+      if (np.classList.contains("hidden-view")) return;
+      np.classList.remove("np-idle");
+      clearTimeout(npIdleTimer);
+      npIdleTimer = setTimeout(() => {
+        if (np.classList.contains("hidden-view") || isAnyModalOpen() || npSeeking) return;
+        np.classList.add("np-idle");
+      }, NP_IDLE_MS);
+    }
+
+    function updateFsButtonUI() {
+      const active = Boolean(state.isFullscreen || document.fullscreenElement);
+      $("fsBtn").classList.toggle("active", active);
+      $("fsBtn").innerHTML = `<i data-lucide="${active ? 'minimize' : 'maximize'}" class="w-3.5 h-3.5"></i>`;
+      $("fsBtn").title = active ? "Tam Ekrandan Çık (Esc / F)" : "Tam Ekran (F)";
+      refreshIcons();
+    }
+
+    async function setFullscreenMode(enabled) {
+      const want = Boolean(enabled);
+      if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.set_fullscreen === "function") {
+        try {
+          const result = await window.pywebview.api.set_fullscreen(want);
+          state.isFullscreen = Boolean(result);
+          updateFsButtonUI();
+          resizeCanvases();
+          resetNpIdleTimer();
+          return;
+        } catch (e) {}
+      }
+      try {
+        if (want && !document.fullscreenElement) {
+          await document.documentElement.requestFullscreen?.();
+          state.isFullscreen = true;
+        } else if (!want && document.fullscreenElement) {
+          await document.exitFullscreen?.();
+          state.isFullscreen = false;
+        }
+      } catch (e) {}
+      updateFsButtonUI();
+      resizeCanvases();
+      resetNpIdleTimer();
+    }
+
+    async function toggleFullscreenMode() {
+      const currentlyFs = Boolean(state.isFullscreen || document.fullscreenElement);
+      await setFullscreenMode(!currentlyFs);
+    }
+
+    document.addEventListener("fullscreenchange", () => {
+      state.isFullscreen = Boolean(document.fullscreenElement);
+      updateFsButtonUI();
+      resizeCanvases();
+      resetNpIdleTimer();
+    });
+
+    function applyVisualMode() {
+      const calm = Boolean(state.store.calmMode);
+      const showEq = !calm && Boolean(state.store.eqOn);
+      $("calmModeBtn").classList.toggle("active", calm);
+      $("eqToggleBtn").classList.toggle("active", showEq);
+      $("eqWrap").classList.toggle("hidden", !showEq);
+      if (calm) {
+        $("npCoverFrame").style.transform = "scale(1)";
+      }
+      resizeCanvases();
+    }
+
+    function openNowPlaying() {
+      $("nowPlayingView").classList.remove("hidden-view");
+      applyLayoutMode();
+      applyAnimStyle();
+      applyVisualMode();
+      resizeCanvases();
+      resetNpIdleTimer();
+    }
+    function closeNowPlaying() {
+      clearNpIdleTimer();
+      if (state.isFullscreen || document.fullscreenElement) {
+        setFullscreenMode(false);
+      }
+      $("nowPlayingView").classList.add("hidden-view");
+    }
+
+    function applyLayoutMode() {
+      const m = state.store.layoutMode ?? 0;
+      $("layoutToggleBtn").textContent = `Düzen: ${LAYOUTS[m]}`;
+      const cover = $("npCoverCol");
+      const lyrics = $("npLyricsCol");
+      const frame = $("npCoverFrame");
+
+      cover.classList.remove("hidden");
+      lyrics.classList.remove("hidden");
+      frame.className = "w-48 h-48 sm:w-64 sm:h-64 lg:w-80 lg:h-80 rounded-3xl overflow-hidden bg-[#1a1a20] cover-shadow transition-transform duration-100 will-change-transform";
+
+      if (m === 1) {
+        // Odak (lyrics only)
+        cover.classList.add("hidden");
+      } else if (m === 2) {
+        // Kapak focus
+        lyrics.classList.add("hidden");
+        frame.className = "w-64 h-64 sm:w-80 sm:h-80 lg:w-96 lg:h-96 rounded-3xl overflow-hidden bg-[#1a1a20] cover-shadow transition-transform duration-100 will-change-transform";
+      }
+    }
+
+    function applyAnimStyle() {
+      const s = state.store.animStyle ?? 0;
+      $("styleToggleBtn").textContent = `Stil: ${STYLES[s]}`;
+      $("kineticView").classList.toggle("hidden", s !== 0);
+      $("scrollingView").classList.toggle("hidden", s !== 1);
+      if (s === 1) state.lyricIndex = -1;
+    }
+
+    const bgCanvas = $("bgCanvas");
+    const bgCtx = bgCanvas.getContext("2d");
+    const eqCanvas = $("eqCanvas");
+    const eqCtx = eqCanvas.getContext("2d");
+
+    function resizeCanvases() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      bgCanvas.width = window.innerWidth * dpr;
+      bgCanvas.height = window.innerHeight * dpr;
+      bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const er = eqCanvas.getBoundingClientRect();
+      if (er.width > 0 && er.height > 0) {
+        eqCanvas.width = er.width * dpr;
+        eqCanvas.height = er.height * dpr;
+        eqCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    }
+    window.addEventListener("resize", resizeCanvases);
+
+    function renderFrame(ts) {
+      requestAnimationFrame(renderFrame);
+
+      // Update demo loop
+      if (state.isDemo && state.demoPlaying) {
+        const p = getCurrentPos();
+        if (p >= state.demoDuration) {
+          state.demoPausedAt = 0;
+          state.demoStart = performance.now();
+          state.lyricIndex = -1;
+        }
+      }
+
+      // Compute audio spectrum & bass
+      let bass = 0;
+      if (analyser && freqData && isPlaying()) {
+        analyser.getByteFrequencyData(freqData);
+        let bSum = 0;
+        for (let i = 0; i < 6; i++) bSum += freqData[i];
+        bass = bSum / (6 * 255);
+        for (let i = 0; i < BARS; i++) {
+          const idx = Math.min(freqData.length - 1, Math.floor((i / BARS) * (freqData.length * 0.72)));
+          const val = freqData[idx] / 255;
+          state.smoothBars[i] = state.smoothBars[i] * 0.72 + val * 0.28;
+        }
+      } else {
+        for (let i = 0; i < BARS; i++) {
+          state.smoothBars[i] *= 0.9;
+        }
+      }
+
+      // Simple beat detector
+      if (bass > 0.52 && bass - state.lastBass > 0.08 && ts - state.lastBeatTime > 260) {
+        state.beatPulse = 1;
+        state.lastBeatTime = ts;
+      }
+      state.lastBass = bass;
+      state.beatPulse *= 0.89;
+
+      // Update progress sliders & lyrics
+      const pos = getCurrentPos();
+      const dur = getCurrentDur();
+      const pct = dur > 0 ? (pos / dur) * 100 : 0;
+      if (document.activeElement !== $("barSeek")) $("barSeek").value = pct;
+      if (document.activeElement !== $("npSeek")) $("npSeek").value = pct;
+      $("barCurTime").textContent = fmtTime(pos);
+      $("barDurTime").textContent = fmtTime(dur);
+      $("npCurTime").textContent = fmtTime(pos);
+      $("npDurTime").textContent = fmtTime(dur);
+      if (isPlaying() || state.lyricIndex === -1) {
+        updateLyricsUI(pos);
+      }
+
+      // Only draw heavy canvases when Now Playing is visible
+      if ($("nowPlayingView").classList.contains("hidden-view")) return;
+
+      const t = getActiveTheme();
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const sec = ts * 0.0005;
+
+      // Dynamic background gradient (calm static gradient in Sakin Mod)
+      bgCtx.fillStyle = t.bg;
+      bgCtx.fillRect(0, 0, W, H);
+
+      const isCalm = Boolean(state.store.calmMode);
+      if (isCalm) {
+        const calmOrbs = [
+          { x: W * 0.3, y: H * 0.35, r: Math.max(W, H) * 0.55, col: t.p1, a: 0.22 },
+          { x: W * 0.72, y: H * 0.7, r: Math.max(W, H) * 0.55, col: t.p2, a: 0.16 }
+        ];
+        for (const o of calmOrbs) {
+          const g = bgCtx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r);
+          g.addColorStop(0, `rgba(${o.col[0]}, ${o.col[1]}, ${o.col[2]}, ${o.a})`);
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          bgCtx.fillStyle = g;
+          bgCtx.fillRect(0, 0, W, H);
+        }
+        $("npCoverFrame").style.transform = "scale(1)";
+        return;
+      }
+
+      const pulse = 1 + bass * 0.28 + state.beatPulse * 0.2;
+      const orbs = [
+        { x: W * (0.28 + Math.sin(sec * 0.9) * 0.16), y: H * (0.32 + Math.cos(sec * 0.7) * 0.14), r: Math.max(W, H) * 0.48 * pulse, col: t.p1, a: 0.34 + bass * 0.18 },
+        { x: W * (0.72 + Math.cos(sec * 0.65) * 0.16), y: H * (0.68 + Math.sin(sec * 0.85) * 0.14), r: Math.max(W, H) * 0.52 * pulse, col: t.p2, a: 0.28 + state.beatPulse * 0.14 },
+        { x: W * (0.5 + Math.sin(sec * 0.5) * 0.12), y: H * (0.85 + Math.cos(sec * 0.6) * 0.1), r: Math.max(W, H) * 0.38 * pulse, col: t.p3, a: 0.18 }
+      ];
+      for (const o of orbs) {
+        const g = bgCtx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r);
+        g.addColorStop(0, `rgba(${o.col[0]}, ${o.col[1]}, ${o.col[2]}, ${o.a})`);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        bgCtx.fillStyle = g;
+        bgCtx.fillRect(0, 0, W, H);
+      }
+
+      // Cover beat bounce
+      const scale = 1 + state.beatPulse * 0.045 + bass * 0.025;
+      $("npCoverFrame").style.transform = `scale(${scale.toFixed(3)})`;
+
+      // EQ spectrum bars
+      if (state.store.eqOn && !isCalm) {
+        const er = eqCanvas.getBoundingClientRect();
+        const ew = er.width, eh = er.height;
+        eqCtx.clearRect(0, 0, ew, eh);
+        const gap = ew / BARS;
+        const bw = Math.max(2, gap * 0.58);
+        for (let i = 0; i < BARS; i++) {
+          const v = state.smoothBars[i];
+          const bh = Math.max(3, v * eh * 0.92);
+          const x = i * gap + (gap - bw) / 2;
+          const y = eh - bh;
+          eqCtx.fillStyle = i % 2 === 0
+            ? `rgba(${t.p1[0]}, ${t.p1[1]}, ${t.p1[2]}, ${0.38 + v * 0.58})`
+            : `rgba(${t.p3[0]}, ${t.p3[1]}, ${t.p3[2]}, ${0.3 + v * 0.55})`;
+          eqCtx.beginPath();
+          if (eqCtx.roundRect) {
+            eqCtx.roundRect(x, y, bw, bh, 3);
+          } else {
+            eqCtx.rect(x, y, bw, bh);
+          }
+          eqCtx.fill();
+        }
+      }
+    }
+
+    // =========================================================================
+    // 12. Wire Event Listeners
+    // =========================================================================
+    $("searchForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      searchOnline($("searchInput").value);
+    });
+    $("demoBtn").addEventListener("click", startDemo);
+    $("localAudioInput").addEventListener("change", (e) => {
+      handleLocalFiles(e.target.files);
+      e.target.value = "";
+    });
+    $("localLrcInput").addEventListener("change", (e) => {
+      handleLrcFile(e.target.files[0]);
+      e.target.value = "";
+    });
+
+    // Drag and drop on upload zone
+    const dz = $("uploadZone");
+    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("border-[var(--accent)]"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("border-[var(--accent)]"));
+    dz.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dz.classList.remove("border-[var(--accent)]");
+      handleLocalFiles(e.dataTransfer.files);
+    });
+
+    // Navigation
+    $("navSearchBtn").addEventListener("click", () => { state.view = "search"; updateActiveNav(); renderCurrentView(); });
+    $("navUploadBtn").addEventListener("click", () => { state.view = "local"; updateActiveNav(); renderCurrentView(); });
+    $("mobNavSearch").addEventListener("click", () => { state.view = "search"; updateActiveNav(); renderCurrentView(); });
+    $("mobNavLocal").addEventListener("click", () => { state.view = "local"; updateActiveNav(); renderCurrentView(); });
+    $("mobNavLibrary").addEventListener("click", () => { state.view = LIKED_ID; updateActiveNav(); renderCurrentView(); });
+    $("mobNavVisual").addEventListener("click", openNowPlaying);
+
+    // Player bar & Now playing open/close
+    $("openNowPlayingBtn").addEventListener("click", openNowPlaying);
+    $("barExpandBtn").addEventListener("click", openNowPlaying);
+    $("expandFromSideBtn").addEventListener("click", openNowPlaying);
+    $("sideCoverWrap").addEventListener("click", openNowPlaying);
+    $("closeNowPlayingBtn").addEventListener("click", closeNowPlaying);
+
+    $("barPlayBtn").addEventListener("click", togglePlayPause);
+    $("npPlayBtn").addEventListener("click", togglePlayPause);
+    $("barNextBtn").addEventListener("click", nextTrack);
+    $("npNextBtn").addEventListener("click", nextTrack);
+    $("barPrevBtn").addEventListener("click", prevTrack);
+    $("npPrevBtn").addEventListener("click", prevTrack);
+    $("npLikeBtn").addEventListener("click", () => toggleLike(state.currentTrack));
+    $("npRepeatBtn").addEventListener("click", () => {
+      state.repeat = !state.repeat;
+      $("npRepeatBtn").style.color = state.repeat ? getActiveTheme().accent : "";
+      showToast(state.repeat ? "Tekrarlama açık" : "Tekrarlama kapalı");
+    });
+
+    $("barSeek").addEventListener("input", (e) => {
+      const dur = getCurrentDur();
+      if (dur > 0) seekTo((Number(e.target.value) / 100) * dur);
+    });
+    $("npSeek").addEventListener("pointerdown", () => { npSeeking = true; resetNpIdleTimer(); });
+    window.addEventListener("pointerup", () => { if (npSeeking) { npSeeking = false; resetNpIdleTimer(); } });
+    $("npSeek").addEventListener("input", (e) => {
+      const dur = getCurrentDur();
+      if (dur > 0) seekTo((Number(e.target.value) / 100) * dur);
+    });
+    $("barVolume").value = state.store.volume ?? 0.8;
+    $("barVolume").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      state.store.volume = v;
+      audioEl.volume = v;
+      if (demoGain) demoGain.gain.value = 0.45 * v;
+      saveStore();
+    });
+    $("barMuteBtn").addEventListener("click", () => {
+      audioEl.muted = !audioEl.muted;
+      if (demoGain) demoGain.gain.value = audioEl.muted ? 0 : 0.45 * (state.store.volume ?? 0.8);
+      $("barMuteBtn").innerHTML = `<i data-lucide="${audioEl.muted ? 'volume-x' : 'volume-2'}" class="w-4 h-4"></i>`;
+      refreshIcons();
+    });
+
+    // Now Playing controls
+    $("styleToggleBtn").addEventListener("click", () => {
+      state.store.animStyle = (state.store.animStyle + 1) % STYLES.length;
+      saveStore();
+      applyAnimStyle();
+    });
+    $("layoutToggleBtn").addEventListener("click", () => {
+      state.store.layoutMode = (state.store.layoutMode + 1) % LAYOUTS.length;
+      saveStore();
+      applyLayoutMode();
+    });
+    $("eqToggleBtn").addEventListener("click", () => {
+      if (state.store.calmMode) {
+        state.store.calmMode = false;
+        state.store.eqOn = true;
+      } else {
+        state.store.eqOn = !state.store.eqOn;
+      }
+      saveStore();
+      applyVisualMode();
+      showToast(state.store.eqOn ? "EQ ritim animasyonu açık" : "EQ ritim animasyonu kapalı");
+    });
+    $("calmModeBtn").addEventListener("click", () => {
+      state.store.calmMode = !state.store.calmMode;
+      saveStore();
+      applyVisualMode();
+      showToast(state.store.calmMode ? "Sakin Mod açık — ritim animasyonu kapatıldı" : "Sakin Mod kapalı");
+    });
+    $("themeCycleBtn").addEventListener("click", () => {
+      state.store.themeIdx = (state.store.themeIdx + 1) % THEMES.length;
+      saveStore();
+      applyTheme();
+      showToast(`Tema: ${getActiveTheme().name}`);
+    });
+    $("offsetMinusBtn").addEventListener("click", () => {
+      state.lyricOffset = Math.round((state.lyricOffset - 0.5) * 10) / 10;
+      $("offsetLabel").textContent = `Senk: ${state.lyricOffset.toFixed(1)}s`;
+      state.lyricIndex = -1;
+    });
+    $("offsetPlusBtn").addEventListener("click", () => {
+      state.lyricOffset = Math.round((state.lyricOffset + 0.5) * 10) / 10;
+      $("offsetLabel").textContent = `Senk: ${state.lyricOffset.toFixed(1)}s`;
+      state.lyricIndex = -1;
+    });
+    $("fsBtn").addEventListener("click", () => {
+      toggleFullscreenMode();
+    });
+    $("npDownloadBtn").addEventListener("click", () => {
+      if (!state.currentTrack) {
+        showToast("Önce bir şarkı seç");
+        return;
+      }
+      downloadTrackWithLyrics(state.currentTrack);
+    });
+
+    // Now Playing mouse/touch activity listeners for auto-hide
+    const npView = $("nowPlayingView");
+    ["mousemove", "pointerdown", "touchstart", "wheel"].forEach((evt) => {
+      npView.addEventListener(evt, resetNpIdleTimer, { passive: true });
+    });
+
+    // Lyrics modal
+    $("lyricsEditBtn").addEventListener("click", () => {
+      $("lrcTextarea").value = (state.currentTrack && state.currentTrack.lrcText) || "";
+      $("manualLyricsQuery").value = state.currentTrack
+        ? `${state.currentTrack.artist === "Yerel Dosya" ? "" : cleanTitle(state.currentTrack.artist)} ${cleanTitle(state.currentTrack.title)}`.trim()
+        : "";
+      $("manualLyricsResults").classList.add("hidden");
+      $("manualLyricsResults").innerHTML = "";
+      $("lyricsModal").classList.remove("hidden");
+    });
+    $("closeLyricsModal").addEventListener("click", () => $("lyricsModal").classList.add("hidden"));
+    $("manualLyricsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const q = $("manualLyricsQuery").value.trim();
+      if (!q) return;
+      const box = $("manualLyricsResults");
+      box.classList.remove("hidden");
+      box.innerHTML = `<div class="text-xs text-[#9a9aa5] py-2">LRCLIB'de aranıyor...</div>`;
+      try {
+        const items = (await searchLrclibCandidates(q)).slice(0, 8);
+        if (!items.length) {
+          box.innerHTML = `<div class="text-xs text-[#9a9aa5] py-2">Sonuç bulunamadı. Sadece şarkı adını yazarak tekrar dene.</div>`;
+          return;
+        }
+        box.innerHTML = items.map((it, i) => `
+          <button type="button" data-lrci="${i}" class="w-full text-left flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0f0f13] hover:bg-white/10 border border-white/5 transition">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-white truncate">${escapeHtml(it.trackName || it.name || "—")}</div>
+              <div class="text-[11px] text-[#9a9aa5] truncate">${escapeHtml(it.artistName || "—")} ${it.duration ? "• " + fmtTime(it.duration) : ""}</div>
+            </div>
+            <span class="text-[10px] px-2 py-0.5 rounded-full shrink-0 ${it.syncedLyrics ? "bg-[var(--accent)] text-[var(--accent-ink)] font-semibold" : "bg-white/10 text-[#d0d0d8]"}">
+              ${it.syncedLyrics ? "Senkronize" : "Düz Söz"}
+            </span>
+          </button>
+        `).join("");
+        box.querySelectorAll("[data-lrci]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const pick = items[Number(btn.dataset.lrci)];
+            if (pick.syncedLyrics) {
+              applyLyricsText(pick.syncedLyrics, false, "LRCLIB");
+            } else if (pick.plainLyrics) {
+              applyLyricsText(pick.plainLyrics, true, "LRCLIB");
+            }
+            $("lrcTextarea").value = pick.syncedLyrics || pick.plainLyrics || "";
+            $("lyricsModal").classList.add("hidden");
+          });
+        });
+      } catch (err) {
+        box.innerHTML = `<div class="text-xs text-red-400 py-2">Tarayıcı doğrudan lrclib.net\'e bağlanamadı. Zip paketindeki <code>python server.py</code> ile açarsan Python proxy üzerinden otomatik bağlanır; ya da sağ alttaki <b>lrclib.net ↗</b> bağlantısından sözleri alıp buraya yapıştırabilirsin.</div>`;
+      }
+    });
+    $("modalLrcFile").addEventListener("change", (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { $("lrcTextarea").value = String(r.result || ""); };
+      r.readAsText(f, "utf-8");
+      e.target.value = "";
+    });
+    $("saveLrcBtn").addEventListener("click", () => {
+      const txt = $("lrcTextarea").value.trim();
+      if (!txt) {
+        state.lyrics = [];
+        if (state.currentTrack) delete state.currentTrack.lrcText;
+        state.lyricIndex = -1;
+        renderScrollLyrics();
+        $("lyricsModal").classList.add("hidden");
+        showToast("Sözler temizlendi");
+        return;
+      }
+      const parsed = parseLrc(txt);
+      if (parsed.length) {
+        state.lyrics = parsed;
+      } else {
+        state.lyrics = plainToTimedLyrics(txt, getCurrentDur());
+      }
+      if (state.currentTrack) state.currentTrack.lrcText = txt;
+      state.lyricIndex = -1;
+      renderScrollLyrics();
+      $("lyricsModal").classList.add("hidden");
+      showToast(parsed.length ? `${parsed.length} senkronize satır uygulandı` : `${state.lyrics.length} düz söz satırı (tahmini senkron) uygulandı`);
+    });
+    $("refetchLyricsBtn").addEventListener("click", () => {
+      if (!state.currentTrack) return;
+      delete state.currentTrack.lrcText;
+      $("lyricsModal").classList.add("hidden");
+      fetchLyricsForTrack(state.currentTrack);
+    });
+
+    // Phone QR modal
+    async function loadPhoneConnectInfo() {
+      const qrBox = $("phoneQrBox");
+      const urlInput = $("phoneUrlInput");
+      qrBox.innerHTML = `<span class="text-xs text-[#555]">Yükleniyor...</span>`;
+      try {
+        const resp = await fetch("/api/network-info");
+        if (!resp.ok) throw new Error("API yanıt vermedi");
+        const data = await resp.json();
+        urlInput.value = data.mobile_url || location.origin;
+        if (data.qr_svg) {
+          qrBox.innerHTML = data.qr_svg;
+          const svg = qrBox.querySelector("svg");
+          if (svg) {
+            svg.style.width = "100%";
+            svg.style.height = "100%";
+          }
+        } else {
+          qrBox.innerHTML = `<span class="text-xs text-[#555]">QR oluşturulamadı</span>`;
+        }
+      } catch (err) {
+        urlInput.value = location.origin;
+        qrBox.innerHTML = `<span class="text-xs text-[#666] px-2">Ağ bilgisi alınamadı. FastAPI sunucusunun çalıştığından emin ol.</span>`;
+      }
+    }
+    $("phoneConnectBtn").addEventListener("click", () => {
+      $("phoneModal").classList.remove("hidden");
+      loadPhoneConnectInfo();
+    });
+    $("closePhoneModal").addEventListener("click", () => $("phoneModal").classList.add("hidden"));
+    $("phoneModal").addEventListener("click", (e) => {
+      if (e.target === $("phoneModal")) $("phoneModal").classList.add("hidden");
+    });
+    $("refreshPhoneInfoBtn").addEventListener("click", loadPhoneConnectInfo);
+    $("copyPhoneUrlBtn").addEventListener("click", async () => {
+      const val = $("phoneUrlInput").value;
+      try {
+        await navigator.clipboard.writeText(val);
+        showToast("Telefon adresi kopyalandı");
+      } catch (e) {
+        $("phoneUrlInput").select();
+        document.execCommand("copy");
+        showToast("Telefon adresi kopyalandı");
+      }
+    });
+
+    // Playlist modal
+    $("newPlaylistBtn").addEventListener("click", () => {
+      $("playlistNameInput").value = "";
+      $("playlistModal").classList.remove("hidden");
+      $("playlistNameInput").focus();
+    });
+    $("cancelPlaylistBtn").addEventListener("click", () => $("playlistModal").classList.add("hidden"));
+    $("confirmPlaylistBtn").addEventListener("click", () => {
+      const name = $("playlistNameInput").value.trim();
+      if (!name) return;
+      state.store.playlists.push({ id: "pl-" + Date.now(), name, tracks: [] });
+      saveStore();
+      $("playlistModal").classList.add("hidden");
+      renderPlaylists();
+      showToast(`"${name}" listesi oluşturuldu`);
+    });
+
+    // Keyboard shortcuts (PC)
+    window.addEventListener("keydown", (e) => {
+      if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+      if (!$("nowPlayingView").classList.contains("hidden-view")) {
+        resetNpIdleTimer();
+      }
+      if (e.code === "Space") { e.preventDefault(); togglePlayPause(); }
+      else if (e.code === "ArrowRight") seekTo(getCurrentPos() + 5);
+      else if (e.code === "ArrowLeft") seekTo(getCurrentPos() - 5);
+      else if (e.key.toLowerCase() === "t") $("themeCycleBtn").click();
+      else if (e.key.toLowerCase() === "l") $("styleToggleBtn").click();
+      else if (e.key.toLowerCase() === "e") $("eqToggleBtn").click();
+      else if (e.key.toLowerCase() === "c") $("calmModeBtn").click();
+      else if (e.key.toLowerCase() === "f") $("fsBtn").click();
+      else if (e.key === "Escape") {
+        if (!$("lyricsModal").classList.contains("hidden")) {
+          $("lyricsModal").classList.add("hidden");
+          resetNpIdleTimer();
+        } else if (!$("phoneModal").classList.contains("hidden")) {
+          $("phoneModal").classList.add("hidden");
+        } else if (!$("playlistModal").classList.contains("hidden")) {
+          $("playlistModal").classList.add("hidden");
+        } else if (state.isFullscreen || document.fullscreenElement) {
+          setFullscreenMode(false);
+        } else if (!$("nowPlayingView").classList.contains("hidden-view")) {
+          closeNowPlaying();
+        }
+      }
+    });
+
+    // Init
+    applyVisualMode();
+    applyTheme();
+    applyLayoutMode();
+    applyAnimStyle();
+    updateActiveNav();
+    renderCurrentView();
+    resizeCanvases();
+    refreshIcons();
+    syncStoreFromBackend(true);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) syncStoreFromBackend(false);
+    });
+    requestAnimationFrame(renderFrame);
+  </script>
+</body>
+</html>

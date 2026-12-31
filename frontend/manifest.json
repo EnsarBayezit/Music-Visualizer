@@ -1,0 +1,10 @@
+{
+  "name": "Music Visualizer",
+  "short_name": "Visualizer",
+  "description": "PC ve telefon uyumlu müzik, ritim ve senkronize söz animasyonu uygulaması",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0d0d0f",
+  "theme_color": "#0d0d0f",
+  "orientation": "any"
+}
