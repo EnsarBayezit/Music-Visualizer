@@ -1,0 +1,19 @@
+# Python sanal ortam ve derleme dosyalari
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Uygulama yerel verileri, SQLite veritabani, indirilenler ve loglar
+.appdata/
+data/
+downloads/
+*.db
+music_visualizer.log
+*.log
+
+# Ortam degiskenleri ve sistem dosyalari
+.env
+.DS_Store
+Thumbs.db
